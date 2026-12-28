@@ -1,0 +1,60 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: feeder-config
+data:
+  # Keep your real coordinates in an encrypted Secret, not here.
+  FEEDER_TZ: Etc/UTC
+  FEEDER_LAT: "0.0"
+  FEEDER_LONG: "0.0"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ultrafeeder
+spec:
+  replicas: 1
+  strategy: {type: Recreate} # one radio, one pod
+  selector:
+    matchLabels: {app: ultrafeeder}
+  template:
+    metadata:
+      labels: {app: ultrafeeder}
+    spec:
+      nodeSelector:
+        example.com/sdr: "true" # label the node that has the receiver
+      containers:
+        - name: ultrafeeder
+          image: ghcr.io/sdr-enthusiasts/docker-adsb-ultrafeeder # pin a version
+          securityContext: {privileged: true} # raw USB access
+          ports:
+            - {name: http, containerPort: 80}
+            - {name: beast, containerPort: 30005}
+          env:
+            - {name: READSB_DEVICE_TYPE, value: rtlsdr}
+            - {name: READSB_RTLSDR_DEVICE, value: "1090"}
+            - {name: READSB_GAIN, value: autogain}
+            - name: TZ
+              valueFrom: {configMapKeyRef: {name: feeder-config, key: FEEDER_TZ}}
+            - name: READSB_LAT
+              valueFrom: {configMapKeyRef: {name: feeder-config, key: FEEDER_LAT}}
+            - name: READSB_LON
+              valueFrom: {configMapKeyRef: {name: feeder-config, key: FEEDER_LONG}}
+          resources:
+            requests: {cpu: 200m, memory: 256Mi}
+            limits: {cpu: "1", memory: 512Mi}
+          volumeMounts:
+            - {name: usb, mountPath: /dev/bus/usb}
+      volumes:
+        - name: usb
+          hostPath: {path: /dev/bus/usb}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ultrafeeder
+spec:
+  selector: {app: ultrafeeder}
+  ports:
+    - {name: http, port: 80, targetPort: http}
+    - {name: beast, port: 30005, targetPort: beast}

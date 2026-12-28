@@ -1,0 +1,6 @@
+name: demo
+srcPath: apps/demo
+namespace: demo
+# Optional: syncWave, prune, selfHeal, syncOptions, ignoreDifferences, repoURL
+syncWave: "10"
+prune: false

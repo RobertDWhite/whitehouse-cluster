@@ -1,0 +1,19 @@
+# Root Application: apply once by hand; it manages everything in applications/.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: app-of-apps
+  namespace: argocd
+spec:
+  project: default
+  destination:
+    namespace: argocd
+    server: https://kubernetes.default.svc
+  source:
+    repoURL: git@github.com:example/cluster.git
+    targetRevision: main
+    path: applications
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
